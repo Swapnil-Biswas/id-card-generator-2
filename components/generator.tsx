@@ -401,85 +401,21 @@ export function Generator() {
   }
 
   const onSubmit = () => void render();
-  async function shareOnX() {
+  function shareOnX() {
     if (!generatedImage) return;
+
+    // Build the share URL that has Twitter Card meta tags (summary_large_image).
+    // When Twitter's crawler sees this URL it fetches the og:image / twitter:image
+    // and displays the generated ID card as a large image preview in the tweet.
+    const cardUrl = mode === "card" && generatedVerifyUrl
+      ? generatedVerifyUrl
+      : ShareConfig.vercelUrl;
 
     const shareText = ShareConfig.text;
 
-    // Convert base64 data URL → Blob → File
-    const isJpeg = generatedImage.startsWith("data:image/jpeg");
-    const mimeType = isJpeg ? "image/jpeg" : "image/png";
-    const ext = isJpeg ? "jpg" : "png";
-    const base64Data = generatedImage.split(",")[1];
-    const byteArray = Uint8Array.from(atob(base64Data), (c) => c.charCodeAt(0));
-    const imageBlob = new Blob([byteArray], { type: mimeType });
-    const imageFile = new File([imageBlob], `hh-goa-2026-${mode}.${ext}`, { type: mimeType });
-
-    // Web Share API — attaches the image directly to the share target (works on
-    // mobile and modern desktop browsers like Chrome/Edge)
-    if (
-      typeof navigator !== "undefined" &&
-      typeof navigator.share === "function" &&
-      navigator.canShare?.({ files: [imageFile] })
-    ) {
-      try {
-        await navigator.share({ text: shareText, files: [imageFile] });
-        return;
-      } catch (err) {
-        if ((err as DOMException).name === "AbortError") return;
-        // If share failed for another reason, fall through to clipboard fallback
-      }
-    }
-
-    // Desktop fallback: copy image to clipboard so user can paste it into the
-    // Twitter/X compose window, then open the compose URL.
-    // We need PNG for clipboard — convert if the generated image is JPEG.
-    let clipboardSuccess = false;
-    try {
-      let pngBlob: Blob;
-      if (isJpeg) {
-        // Convert JPEG → PNG via canvas for clipboard compatibility
-        const img = new Image();
-        const loaded = new Promise<void>((resolve, reject) => {
-          img.onload = () => resolve();
-          img.onerror = () => reject(new Error("Image load failed"));
-        });
-        img.src = generatedImage;
-        await loaded;
-        const canvas = document.createElement("canvas");
-        canvas.width = img.naturalWidth;
-        canvas.height = img.naturalHeight;
-        const ctx = canvas.getContext("2d");
-        ctx?.drawImage(img, 0, 0);
-        pngBlob = await new Promise<Blob>((resolve, reject) =>
-          canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG conversion failed"))), "image/png")
-        );
-      } else {
-        pngBlob = imageBlob;
-      }
-
-      await navigator.clipboard.write([
-        new ClipboardItem({ "image/png": pngBlob }),
-      ]);
-      clipboardSuccess = true;
-    } catch {
-      // Clipboard write not supported or denied — fall back to download
-      clipboardSuccess = false;
-    }
-
-    if (clipboardSuccess) {
-      setNotice({ kind: "success", text: "Image copied to clipboard! Paste it (Ctrl+V / ⌘+V) into your tweet." });
-    } else {
-      // Last resort: download the file so user can manually attach it
-      const link = document.createElement("a");
-      link.href = generatedImage;
-      link.download = `hh-goa-2026-${mode}.${ext}`;
-      link.click();
-      setNotice({ kind: "success", text: "Image downloaded! Attach it to your tweet on X." });
-    }
-
+    // Open Twitter/X intent with the card URL — Twitter Cards handle the image display
     window.open(
-      `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}`,
+      `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(cardUrl)}`,
       "_blank",
       "noopener,noreferrer"
     );

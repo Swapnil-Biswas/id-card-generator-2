@@ -56,6 +56,6 @@ export const TemplateConfig: TemplateDefinition = {
 };
 
 export const ShareConfig = {
-  text: "Built for HH Goa 2026 🚀\n#FrameInGoa\n\nVercel deployed link :\nhttps://id-card-generator-chi-ochre.vercel.app",
+  text: "Built for HH Goa 2026 🚀\n#HHGoa #FrameInGoa",
   vercelUrl: "https://id-card-generator-chi-ochre.vercel.app",
 };

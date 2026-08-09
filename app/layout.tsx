@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://id-card-generator-chi-ochre.vercel.app"),
   title: "HH Goa 2026 | ID Card & Profile Frame Generator",
   description: "Official Hacker House Goa 2026 profile frame & verified builder ID card generator with Web3 blockchain verification.",
   icons: {
@@ -11,6 +12,17 @@ export const metadata: Metadata = {
     ],
     shortcut: "/icon.png",
     apple: "/icon.png",
+  },
+  openGraph: {
+    title: "HH Goa 2026 | ID Card & Profile Frame Generator",
+    description: "Generate your official Hacker House Goa 2026 builder ID card & profile frame. Web3 verified.",
+    images: [{ url: "/og-preview.png", width: 1200, height: 630, alt: "HH Goa 2026 ID Card Generator" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "HH Goa 2026 | ID Card & Profile Frame Generator",
+    description: "Generate your official Hacker House Goa 2026 builder ID card & profile frame. Web3 verified.",
+    images: ["/og-preview.png"],
   },
 };
 
