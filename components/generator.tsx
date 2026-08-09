@@ -401,24 +401,85 @@ export function Generator() {
   }
 
   const onSubmit = () => void render();
-  function shareOnX() {
+  async function shareOnX() {
     if (!generatedImage) return;
 
-    // Build the share URL that has Twitter Card meta tags (summary_large_image).
-    // When Twitter's crawler sees this URL it fetches the og:image / twitter:image
-    // and displays the generated ID card as a large image preview in the tweet.
-    const cardUrl = mode === "card" && generatedVerifyUrl
-      ? generatedVerifyUrl
-      : ShareConfig.vercelUrl;
-
     const shareText = ShareConfig.text;
+    const ext = generatedImage.startsWith("data:image/jpeg") ? "jpg" : "png";
+    const srcMime = ext === "jpg" ? "image/jpeg" : "image/png";
 
-    // Open Twitter/X intent with the card URL — Twitter Cards handle the image display
+    // Helper: data URL → Blob
+    const base64Data = generatedImage.split(",")[1];
+    const byteArray = Uint8Array.from(atob(base64Data), (c) => c.charCodeAt(0));
+    const srcBlob = new Blob([byteArray], { type: srcMime });
+
+    // --- Mobile / touch devices: Web Share API attaches the image directly ---
+    const isTouch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+    if (
+      isTouch &&
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function"
+    ) {
+      const imageFile = new File([srcBlob], `hh-goa-2026-${mode}.${ext}`, { type: srcMime });
+      if (navigator.canShare?.({ files: [imageFile] })) {
+        try {
+          await navigator.share({ text: shareText, files: [imageFile] });
+          return;
+        } catch (err) {
+          if ((err as DOMException).name === "AbortError") return;
+          // fall through to clipboard/desktop path
+        }
+      }
+    }
+
+    // --- Desktop / laptop web: copy the image to the clipboard so the user can
+    //     paste it (Ctrl/Cmd+V) straight into the X compose box, then open X. ---
+    let copied = false;
+    try {
+      // Clipboard image write needs PNG. Convert if the source is JPEG.
+      let pngBlob = srcBlob;
+      if (ext === "jpg") {
+        const img = await loadImage(srcBlob);
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        canvas.getContext("2d")?.drawImage(img, 0, 0);
+        pngBlob = await new Promise<Blob>((resolve, reject) =>
+          canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG conversion failed"))), "image/png")
+        );
+      }
+
+      if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    // Open the X web composer (browser, no app required)
     window.open(
-      `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(cardUrl)}`,
+      `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}`,
       "_blank",
       "noopener,noreferrer"
     );
+
+    if (copied) {
+      setNotice({
+        kind: "success",
+        text: "Image copied! In the X tab that just opened, click the compose box and paste (Ctrl+V / ⌘+V) to attach it.",
+      });
+    } else {
+      // Clipboard blocked — download so the user can attach manually
+      const link = document.createElement("a");
+      link.href = generatedImage;
+      link.download = `hh-goa-2026-${mode}.${ext}`;
+      link.click();
+      setNotice({
+        kind: "success",
+        text: "Image downloaded! In the X tab that just opened, click the image icon and attach the downloaded file.",
+      });
+    }
   }
 
   return (
