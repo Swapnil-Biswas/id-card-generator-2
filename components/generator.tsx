@@ -401,18 +401,45 @@ export function Generator() {
   }
 
   const onSubmit = () => void render();
-  function shareOnX() {
-    const shareText = ShareConfig.text;
-    // Use the Vercel verify URL (has Twitter Card meta tags that show the card image)
-    // Fall back to the deployed domain if no verify URL yet
-    const vercelBase = "https://id-card-generator-chi-ochre.vercel.app";
-    const shareUrl = generatedVerifyUrl
-      ? generatedVerifyUrl.replace(/^https?:\/\/[^/]+/, vercelBase)
-      : vercelBase;
+  async function shareOnX() {
+    if (!generatedImage) return;
 
-    // Open Twitter compose directly in the browser — Twitter scrapes shareUrl
-    // and renders the ID card image via the twitter:image meta tag on the verify page
-    const twitterIntent = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
+    const shareText = ShareConfig.text;
+
+    // Convert the base64 data URL → Blob → File so it can be attached directly
+    const isJpeg = generatedImage.startsWith("data:image/jpeg");
+    const mimeType = isJpeg ? "image/jpeg" : "image/png";
+    const ext = isJpeg ? "jpg" : "png";
+    const base64Data = generatedImage.split(",")[1];
+    const byteArray = Uint8Array.from(atob(base64Data), (c) => c.charCodeAt(0));
+    const imageBlob = new Blob([byteArray], { type: mimeType });
+    const imageFile = new File([imageBlob], `hh-goa-2026-${mode}.${ext}`, { type: mimeType });
+
+    // ✅ Mobile: Web Share API — attaches the image file directly to the Twitter composer
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function" &&
+      navigator.canShare?.({ files: [imageFile] })
+    ) {
+      try {
+        await navigator.share({
+          text: shareText,
+          files: [imageFile],
+        });
+        return;
+      } catch (err) {
+        if ((err as DOMException).name === "AbortError") return; // user cancelled
+        // otherwise fall through to desktop path
+      }
+    }
+
+    // 🖥️ Desktop fallback: download the image then open Twitter with pre-filled text
+    const link = document.createElement("a");
+    link.href = generatedImage;
+    link.download = `hh-goa-2026-${mode}.${ext}`;
+    link.click();
+
+    const twitterIntent = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
     window.open(twitterIntent, "_blank", "noopener,noreferrer");
   }
 
