@@ -403,44 +403,33 @@ export function Generator() {
   const onSubmit = () => void render();
   async function shareOnX() {
     if (!generatedImage) return;
+    setIsGenerating(true);
+    try {
+      // 1. Upload the card image to the server to get a public URL
+      const uploadRes = await fetch("/api/share-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: generatedImage }),
+      });
+      const uploadData = (await uploadRes.json()) as { ok: boolean; imageUrl?: string };
 
-    const shareText = ShareConfig.text;
+      // 2. Build the share-card URL (carries Twitter Card OG tags with the image)
+      //    Twitter scrapes this URL and shows the card image inline in the compose window
+      const base = typeof window !== "undefined" ? window.location.origin : "https://id-card-generator-chi-ochre.vercel.app";
+      const shareCardUrl = uploadData.ok && uploadData.imageUrl
+        ? `${base}/api/share-card?img=${encodeURIComponent(uploadData.imageUrl)}`
+        : ShareConfig.vercelUrl;
 
-    // Convert the base64 data URL → Blob → File so it can be attached directly
-    const isJpeg = generatedImage.startsWith("data:image/jpeg");
-    const mimeType = isJpeg ? "image/jpeg" : "image/png";
-    const ext = isJpeg ? "jpg" : "png";
-    const base64Data = generatedImage.split(",")[1];
-    const byteArray = Uint8Array.from(atob(base64Data), (c) => c.charCodeAt(0));
-    const imageBlob = new Blob([byteArray], { type: mimeType });
-    const imageFile = new File([imageBlob], `hh-goa-2026-${mode}.${ext}`, { type: mimeType });
-
-    // ✅ Mobile: Web Share API — attaches the image file directly to the Twitter composer
-    if (
-      typeof navigator !== "undefined" &&
-      typeof navigator.share === "function" &&
-      navigator.canShare?.({ files: [imageFile] })
-    ) {
-      try {
-        await navigator.share({
-          text: shareText,
-          files: [imageFile],
-        });
-        return;
-      } catch (err) {
-        if ((err as DOMException).name === "AbortError") return; // user cancelled
-        // otherwise fall through to desktop path
-      }
+      // 3. Open X / Twitter composer directly — no picker, straight to the browser
+      const twitterIntent = `https://x.com/intent/tweet?text=${encodeURIComponent(ShareConfig.text)}&url=${encodeURIComponent(shareCardUrl)}`;
+      window.open(twitterIntent, "_blank", "noopener,noreferrer");
+    } catch {
+      // Fallback: just open Twitter with the Vercel URL
+      const twitterIntent = `https://x.com/intent/tweet?text=${encodeURIComponent(ShareConfig.text)}&url=${encodeURIComponent(ShareConfig.vercelUrl)}`;
+      window.open(twitterIntent, "_blank", "noopener,noreferrer");
+    } finally {
+      setIsGenerating(false);
     }
-
-    // 🖥️ Desktop fallback: download the image then open Twitter with pre-filled text
-    const link = document.createElement("a");
-    link.href = generatedImage;
-    link.download = `hh-goa-2026-${mode}.${ext}`;
-    link.click();
-
-    const twitterIntent = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
-    window.open(twitterIntent, "_blank", "noopener,noreferrer");
   }
 
   return (
