@@ -17,7 +17,7 @@ export interface TemplateDefinition {
   canvas: { width: number; height: number; background: string };
   cardCanvas?: { width: number; height: number; background: string };
   frameCanvas?: { width: number; height: number; background: string };
-  files: { frame: string; cardTemplate: string; cardOverlay?: string; logo: string; background: string; beachFrame?: string };
+  files: { frame: string; cardTemplate: string; cardOverlay?: string; logo: string; background: string; beachFrame?: string; beachFrameOverlay?: string };
   photo: Box & { radius: number };
   cardPhoto?: Box & { radius: number };
   framePhoto?: Box & { radius: number };
@@ -42,11 +42,12 @@ export const TemplateConfig: TemplateDefinition = {
     cardOverlay: "card-overlay.svg",
     logo: "logo.png",
     background: "background.png",
-    beachFrame: "beac_profile_frame.png",
+    beachFrame: "team_creative_id_card.png",
+    beachFrameOverlay: "team_creative_id_card_overlay.png",
   },
   photo: { x: 140, y: 225, width: 800, height: 800, radius: 400 },
   cardPhoto: { x: 0, y: 130, width: 420, height: 590, radius: 0 },
-  framePhoto: { x: 151, y: 282, width: 1234, height: 555, radius: 24 },
+  framePhoto: { x: 101, y: 202, width: 1339, height: 698, radius: 24 },
   cardQr: { x: 315, y: 618, width: 78, height: 78 },
   name: { x: 26, y: 615, width: 280, height: 58, fontSize: 44, minFontSize: 12, color: "#1E3D2B", align: "left", fontFamily: "Archivo Black", fontWeight: 900, maxLines: 1 },
   role: { x: 26, y: 672, width: 280, height: 18, fontSize: 11, minFontSize: 8, color: "#4A3F1A", align: "left", fontFamily: "Space Mono", fontWeight: 700, maxLines: 1 },

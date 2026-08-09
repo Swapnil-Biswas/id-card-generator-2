@@ -15,6 +15,8 @@ export async function GET(request: NextRequest) {
       ? TemplateConfig.files.frame
       : layer === "beachFrame"
       ? (TemplateConfig.files.beachFrame ?? "beac_profile_frame.jpg")
+      : layer === "beachFrameOverlay"
+      ? (TemplateConfig.files.beachFrameOverlay ?? "")
       : layer === "background"
       ? TemplateConfig.files.background
       : undefined;

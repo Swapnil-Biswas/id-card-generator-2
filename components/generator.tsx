@@ -708,10 +708,10 @@ export function Generator() {
                       <div
                         className="absolute overflow-hidden"
                         style={{
-                          left: "9.8%",
-                          top: "27.5%",
-                          width: "80.4%",
-                          height: "54.2%",
+                          left: "6.58%",
+                          top: "19.73%",
+                          width: "87.17%",
+                          height: "68.16%",
                           borderRadius: "1.5rem",
                         }}
                       >
@@ -723,6 +723,14 @@ export function Generator() {
                         />
                       </div>
                     )}
+                    {/* Frame overlay: decorative elements (houses, trees) on top of photo */}
+                    <img
+                      src="/api/template?layer=beachFrameOverlay"
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                      onError={(e) => { e.currentTarget.style.display = "none"; }}
+                    />
                     {!previewUrl && (
                       <div className="absolute inset-x-12 top-[40%] rounded-2xl border border-[#F4C93B]/40 bg-[#062C1B]/90 p-4 text-center glass-panel z-10">
                         <Sparkles className="mx-auto mb-2 h-6 w-6 text-[#F4C93B]" />

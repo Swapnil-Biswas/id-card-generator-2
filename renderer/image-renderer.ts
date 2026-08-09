@@ -133,10 +133,19 @@ async function preparePhoto(photo: Buffer, box: Box & { radius: number }, transf
     .png({ compressionLevel: 1 })
     .toBuffer();
 
+  const cropLeft = Math.max(0, -leftOffset);
+  const cropTop = Math.max(0, -topOffset);
+  const cropWidth = Math.min(scaledWidth - cropLeft, box.width - Math.max(0, leftOffset));
+  const cropHeight = Math.min(scaledHeight - cropTop, box.height - Math.max(0, topOffset));
+
+  const croppedPhoto = await sharp(processedPhoto)
+    .extract({ left: cropLeft, top: cropTop, width: Math.max(1, cropWidth), height: Math.max(1, cropHeight) })
+    .toBuffer();
+
   const compositedPhoto = await sharp({
     create: { width: box.width, height: box.height, channels: 4, background: transparentPixel },
   })
-    .composite([{ input: processedPhoto, left: leftOffset, top: topOffset }])
+    .composite([{ input: croppedPhoto, left: Math.max(0, leftOffset), top: Math.max(0, topOffset) }])
     .png({ compressionLevel: 1 })
     .toBuffer();
 
@@ -183,12 +192,13 @@ export class ImageRenderer {
 
     const fadeHeight = Math.round(130 * SCALE);
 
-    const [frame, cardTemplate, cardOverlay, logo, backgroundAsset, font] = await Promise.all([
+    const [frame, cardTemplate, cardOverlay, logo, backgroundAsset, beachFrameOverlay, font] = await Promise.all([
       loadOptionalAsset(config.files.frame),
       loadOptionalAsset(config.files.cardTemplate),
       loadOptionalAsset(config.files.cardOverlay ?? ""),
       loadOptionalAsset(config.files.logo),
       loadOptionalAsset(config.files.beachFrame ?? config.files.background),
+      loadOptionalAsset(config.files.beachFrameOverlay ?? ""),
       loadOptionalFont(config.name.fontFile),
     ]);
 
@@ -242,7 +252,13 @@ export class ImageRenderer {
       }
     }
     if (input.mode === "frame") {
-      // Background frame asset (goa_beach.png) forms the outer frame and blank cream container box
+      // Composite the beach frame overlay (with transparent cream area) on top
+      // of the photo so the decorative bottom elements (houses, coconut trees,
+      // "GOA BEACH" sign) appear in front of the user's photo.
+      if (beachFrameOverlay) {
+        const preparedOverlayFrame = await resizeAsset(beachFrameOverlay, width, height);
+        if (preparedOverlayFrame) layers.push({ input: preparedOverlayFrame });
+      }
     }
 
     let output = sharp({ create: { width, height, channels: 4, background: input.mode === "frame" ? transparentPixel : background } }).composite(layers);
