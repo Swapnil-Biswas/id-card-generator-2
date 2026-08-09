@@ -384,7 +384,7 @@ export function Generator() {
     data.set("zoom", String(zoom)); data.set("positionX", String(positionX)); data.set("positionY", String(positionY));
     const response = await generateImageAction(data);
     setIsGenerating(false);
-    if (!response.ok) { setNotice({ kind: "error", text: response.error ?? "Failed to generate ID card." }); return; }
+    if (!response.ok) { setNotice({ kind: "error", text: response.error ?? (mode === "frame" ? "Failed to generate Profile Frame." : "Failed to generate ID card.") }); return; }
     if (download) {
       const link = document.createElement("a");
       link.href = URL.createObjectURL(dataUrlToBlob(response.image));
@@ -393,9 +393,9 @@ export function Generator() {
       URL.revokeObjectURL(link.href);
     } else {
       setGeneratedImage(response.image);
-      if (response.cardId) setGeneratedCardId(response.cardId);
-      if (response.verifyUrl) setGeneratedVerifyUrl(response.verifyUrl);
-      setNotice({ kind: "success", text: "Your ID card is generated and verified!" });
+      if (mode === "card" && response.cardId) setGeneratedCardId(response.cardId);
+      if (mode === "card" && response.verifyUrl) setGeneratedVerifyUrl(response.verifyUrl);
+      setNotice({ kind: "success", text: mode === "frame" ? "Your Profile Frame is ready!" : "Your ID card is generated and verified!" });
     }
   }
 
@@ -540,12 +540,12 @@ export function Generator() {
                 {isGenerating || (mode === "card" && isRemovingBackground) ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin text-[#062C1B]" />
-                    {isRemovingBackground ? "Preparing Cutout…" : "Rendering ID Card…"}
+                    {isRemovingBackground ? "Preparing Cutout…" : mode === "frame" ? "Rendering Profile Frame…" : "Rendering ID Card…"}
                   </>
                 ) : (
                   <>
                     <Sparkles className="h-4 w-4 text-[#062C1B]" />
-                    Generate Verified {mode === "frame" ? "Profile Frame" : "ID Card"}
+                    {mode === "frame" ? "Generate Profile Frame" : "Generate Verified ID Card"}
                   </>
                 )}
               </Button>
@@ -570,10 +570,10 @@ export function Generator() {
               <div className="mb-4 flex items-center justify-between border-b border-[#175B3B] pb-3">
                 <div>
                   <h2 className="font-mono text-sm font-bold uppercase tracking-wider text-[#F4C93B]">
-                    High-Res Card Preview
+                    High-Res {mode === "frame" ? "Profile Frame" : "Card"} Preview
                   </h2>
                   <p className="font-mono text-[10px] text-[#8EB89B]">
-                    Includes QR Code Verification Box
+                    {mode === "card" ? "Includes QR Code Verification Box" : "Instant High-Res Profile Frame Export"}
                   </p>
                 </div>
                 <span className="rounded-full bg-[#062C1B] border border-[#F4C93B]/30 px-3 py-1 font-mono text-[10px] font-bold text-[#F4C93B]">
@@ -754,7 +754,7 @@ export function Generator() {
                   <Button className="col-span-2" onClick={shareOnX}>
                     <Share2 className="h-4 w-4" /> Share on X / Twitter
                   </Button>
-                  {generatedCardId && (
+                  {mode === "card" && generatedCardId && (
                     <a
                       href={`/verify/${generatedCardId}`}
                       target="_blank"
