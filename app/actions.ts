@@ -60,10 +60,10 @@ export async function generateImageAction(formData: FormData): Promise<GenerateA
         try {
           const resizedPhotoBuffer = await sharp(photoBuffer)
             .rotate()
-            .resize(200, 200, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
-            .png({ compressionLevel: 3 })
+            .resize(500, 500, { fit: "cover" })
+            .jpeg({ quality: 85 })
             .toBuffer();
-          const photoDataUrl = `data:image/png;base64,${resizedPhotoBuffer.toString("base64")}`;
+          const photoDataUrl = `data:image/jpeg;base64,${resizedPhotoBuffer.toString("base64")}`;
 
           await saveCardRecord({
             id: cardId!,

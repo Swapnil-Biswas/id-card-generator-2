@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Download, Loader2, RotateCcw, Share2, SlidersHorizontal, Sparkles, ShieldCheck } from "lucide-react";
+import { Check, Copy, Download, Loader2, RotateCcw, Share2, SlidersHorizontal, Sparkles, ShieldCheck, X as XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -230,6 +230,8 @@ export function Generator() {
   const [generatedVerifyUrl, setGeneratedVerifyUrl] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [tweetCopied, setTweetCopied] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [positionX, setPositionX] = useState(0);
   const [positionY, setPositionY] = useState(0);
@@ -400,12 +402,71 @@ export function Generator() {
   }
 
   const onSubmit = () => void render();
-  function shareOnX() {
-    const shareText = "Built for HH Goa 2026 🚀\n\n#FrameInGoa #HHGoa2026";
+  async function shareOnX() {
+    if (!generatedImage) return;
+    const shareText = ShareConfig.text;
     const shareUrl = generatedVerifyUrl || (typeof window !== "undefined" ? window.location.href : "");
-    const tweetText = `${shareText}\n\n${shareUrl}`;
-    const href = `https://x.com/intent/tweet?text=${encodeURIComponent(tweetText)}`;
-    window.open(href, "_blank", "noopener,noreferrer");
+
+    // Convert base64 data URL → Blob → File
+    const isJpeg = generatedImage.startsWith("data:image/jpeg");
+    const mimeType = isJpeg ? "image/jpeg" : "image/png";
+    const ext = isJpeg ? "jpg" : "png";
+    const base64Data = generatedImage.split(",")[1];
+    const byteArray = Uint8Array.from(atob(base64Data), (c) => c.charCodeAt(0));
+    const imageBlob = new Blob([byteArray], { type: mimeType });
+    const imageFile = new File([imageBlob], `hh-goa-2026-${mode}.${ext}`, { type: mimeType });
+
+    // Try Web Share API (works natively on mobile – shares the actual image)
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function" &&
+      navigator.canShare?.({ files: [imageFile] })
+    ) {
+      try {
+        await navigator.share({
+          title: "Hacker House Goa 2026",
+          text: `${shareText}\n\n${shareUrl}`,
+          files: [imageFile],
+        });
+        return;
+      } catch (err) {
+        // User cancelled or share failed – fall through to modal
+        if ((err as DOMException).name === "AbortError") return;
+      }
+    }
+
+    // Desktop fallback: show helper modal
+    setShowShareModal(true);
+  }
+
+  function handleDesktopShare() {
+    if (!generatedImage) return;
+    const shareText = ShareConfig.text;
+    const shareUrl = generatedVerifyUrl || (typeof window !== "undefined" ? window.location.href : "");
+
+    // Auto-download the image
+    const isJpeg = generatedImage.startsWith("data:image/jpeg");
+    const ext = isJpeg ? "jpg" : "png";
+    const link = document.createElement("a");
+    link.href = generatedImage;
+    link.download = `hh-goa-2026-${mode}.${ext}`;
+    link.click();
+
+    // Open Twitter with pre-filled text
+    const twitterIntent = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText + "\n\n" + shareUrl)}`;
+    window.open(twitterIntent, "_blank", "noopener,noreferrer");
+  }
+
+  async function copyTweetText() {
+    const shareText = ShareConfig.text;
+    const shareUrl = generatedVerifyUrl || (typeof window !== "undefined" ? window.location.href : "");
+    try {
+      await navigator.clipboard.writeText(`${shareText}\n\n${shareUrl}`);
+      setTweetCopied(true);
+      setTimeout(() => setTweetCopied(false), 2000);
+    } catch {
+      // ignore
+    }
   }
 
   return (
@@ -774,6 +835,67 @@ export function Generator() {
           </aside>
         </div>
       </main>
+
+      {/* Share Modal – desktop fallback */}
+      {showShareModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowShareModal(false); }}
+        >
+          <div className="relative w-full max-w-sm rounded-3xl border border-[#F4C93B]/30 bg-[#062C1B] p-6 shadow-2xl glass-panel">
+            <button
+              onClick={() => setShowShareModal(false)}
+              className="absolute right-4 top-4 rounded-full p-1 text-[#8EB89B] hover:text-[#F4C93B] transition"
+              aria-label="Close"
+            >
+              <XIcon className="h-5 w-5" />
+            </button>
+
+            <h3 className="mb-1 font-mono text-sm font-bold uppercase tracking-wider text-[#F4C93B]">
+              Share on X / Twitter
+            </h3>
+            <p className="mb-5 font-mono text-[11px] text-[#8EB89B] leading-relaxed">
+              Twitter doesn&apos;t allow direct image uploads via links.<br />
+              Click below to download your card &amp; open Twitter with the tweet pre-filled — then attach the image!
+            </p>
+
+            {/* Preview thumbnail */}
+            {generatedImage && (
+              <img
+                src={generatedImage}
+                alt="Your ID card"
+                className="mb-4 w-full rounded-2xl border border-[#175B3B] object-contain max-h-52"
+              />
+            )}
+
+            {/* Tweet text preview */}
+            <div className="mb-4 rounded-xl border border-[#175B3B] bg-[#093823]/80 p-3">
+              <p className="font-mono text-[11px] text-[#E6F4EC] whitespace-pre-line">{ShareConfig.text}</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                onClick={copyTweetText}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[#F4C93B]/40 bg-[#093823] px-4 py-3 font-mono text-xs font-bold text-[#F4C93B] hover:bg-[#0F4D31] transition"
+              >
+                {tweetCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {tweetCopied ? "Copied!" : "Copy Text"}
+              </button>
+              <button
+                onClick={handleDesktopShare}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#F4C93B] px-4 py-3 font-mono text-xs font-bold text-[#062C1B] hover:bg-[#FFDC65] transition shadow-md glow-gold"
+              >
+                <Download className="h-4 w-4" />
+                Download &amp; Tweet
+              </button>
+            </div>
+
+            <p className="mt-3 text-center font-mono text-[10px] text-[#8EB89B]">
+              Step 1: Download → Step 2: On Twitter, click &ldquo;+Media&rdquo; to attach
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
