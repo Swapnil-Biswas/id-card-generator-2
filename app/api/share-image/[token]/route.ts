@@ -21,7 +21,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     return new Response("Image expired", { status: 410 });
   }
 
-  return new Response(entry.buffer, {
+  return new Response(new Uint8Array(entry.buffer), {
     headers: {
       "Content-Type": entry.mimeType,
       "Cache-Control": "public, max-age=600",
