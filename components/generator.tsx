@@ -415,7 +415,8 @@ export function Generator() {
     const imageBlob = new Blob([byteArray], { type: mimeType });
     const imageFile = new File([imageBlob], `hh-goa-2026-${mode}.${ext}`, { type: mimeType });
 
-    // Mobile: Web Share API — directly attaches the JPG to the Twitter composer
+    // Web Share API — attaches the image directly to the share target (works on
+    // mobile and modern desktop browsers like Chrome/Edge)
     if (
       typeof navigator !== "undefined" &&
       typeof navigator.share === "function" &&
@@ -426,15 +427,56 @@ export function Generator() {
         return;
       } catch (err) {
         if ((err as DOMException).name === "AbortError") return;
+        // If share failed for another reason, fall through to clipboard fallback
       }
     }
 
-    // Desktop fallback: auto-download the image, then open Twitter with clean text only
-    // (no &url= param so no second link appears in the tweet)
-    const link = document.createElement("a");
-    link.href = generatedImage;
-    link.download = `hh-goa-2026-${mode}.${ext}`;
-    link.click();
+    // Desktop fallback: copy image to clipboard so user can paste it into the
+    // Twitter/X compose window, then open the compose URL.
+    // We need PNG for clipboard — convert if the generated image is JPEG.
+    let clipboardSuccess = false;
+    try {
+      let pngBlob: Blob;
+      if (isJpeg) {
+        // Convert JPEG → PNG via canvas for clipboard compatibility
+        const img = new Image();
+        const loaded = new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error("Image load failed"));
+        });
+        img.src = generatedImage;
+        await loaded;
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext("2d");
+        ctx?.drawImage(img, 0, 0);
+        pngBlob = await new Promise<Blob>((resolve, reject) =>
+          canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG conversion failed"))), "image/png")
+        );
+      } else {
+        pngBlob = imageBlob;
+      }
+
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": pngBlob }),
+      ]);
+      clipboardSuccess = true;
+    } catch {
+      // Clipboard write not supported or denied — fall back to download
+      clipboardSuccess = false;
+    }
+
+    if (clipboardSuccess) {
+      setNotice({ kind: "success", text: "Image copied to clipboard! Paste it (Ctrl+V / ⌘+V) into your tweet." });
+    } else {
+      // Last resort: download the file so user can manually attach it
+      const link = document.createElement("a");
+      link.href = generatedImage;
+      link.download = `hh-goa-2026-${mode}.${ext}`;
+      link.click();
+      setNotice({ kind: "success", text: "Image downloaded! Attach it to your tweet on X." });
+    }
 
     window.open(
       `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}`,
