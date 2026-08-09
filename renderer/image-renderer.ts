@@ -242,8 +242,7 @@ export class ImageRenderer {
       }
     }
     if (input.mode === "frame") {
-      const preparedFrame = await resizeAsset(frame, width, height);
-      if (preparedFrame) layers.push({ input: preparedFrame });
+      // Background frame asset (goa_beach.png) forms the outer frame and blank cream container box
     }
 
     let output = sharp({ create: { width, height, channels: 4, background: input.mode === "frame" ? transparentPixel : background } }).composite(layers);
